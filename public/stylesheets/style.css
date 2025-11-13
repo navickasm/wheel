@@ -1,0 +1,33 @@
+body {
+  padding: 50px;
+  font: 14px "Lucida Grande", Helvetica, Arial, sans-serif;
+}
+
+a {
+  color: #00B7FF;
+}
+
+.notReady {
+  padding: 10px 20px;
+  border-style: solid;
+  border-width: 2px;
+  border-radius: 5px;
+  text-align: center;
+}
+
+.popup {
+  background-color: #ff9595;
+  padding: 10px 20px;
+  border-style: solid;
+  border-width: 2px;
+  border-color: #ff6666;
+  border-radius: 5px;
+}
+
+.hidden {
+  display: none;
+}
+
+#spinner {
+  margin: 0 auto;
+}

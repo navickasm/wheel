@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Team View | Amazing Race</title>
+    <link rel='stylesheet' href='/stylesheets/style.css' />
+</head>
+<body>
+<h1 style="text-align: center;">WHEEL OF DESTINY</h1>
+
+<h2 style="text-align: center;"><%= team && team.members ? team.members.join(', ') : null %></h2>
+
+<div style="display: flex; justify-content: center; align-items: center;">
+    <canvas id="spinner"></canvas>
+</div>
+
+<div style="text-align: center;">
+    <div class="notReady hidden" id="notReady">
+        <p>Go to the {color} target!</p>
+        <button id="readyButton" style="margin: 10px;">I'm ready for the next challenge!</button>
+    </div>
+
+    <div id="ready">
+        <button id="spinButton">SPIN!</button>
+    </div>
+</div>
+
+<script>
+    const teamId = '<%= team.teamId %>';
+
+    const canvas = document.getElementById('spinner');
+    const ctx = canvas.getContext('2d');
+
+    const maxCanvasWidth = 550;
+
+    const colors = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'purple', 'pink'];
+    let activeColors = [];
+    populateColors();
+
+    let currentRotation = 0;
+    let pendingRemovalIndex = null;
+    let highlightIndex = null;
+
+    document.getElementById('spinButton').addEventListener('click', spin);
+    document.getElementById('readyButton').addEventListener('click', async () => {
+        try {
+            const response = await fetch(`/team/${teamId}/readyUp`, { method: 'POST' });
+            if (response.ok) {
+                removePendingRemoval();
+                drawSpinner(currentRotation);
+
+                document.getElementById('ready').classList.remove('hidden');
+                document.getElementById('notReady').classList.add('hidden');
+            } else {
+                console.error('Error setting team ready status.');
+            }
+        } catch (err) {
+            console.error('Error setting team ready status:', err);
+        }
+    });
+
+    resizeCanvas();
+    drawSpinner(currentRotation);
+    window.addEventListener('resize', resizeCanvas);
+
+    function resizeCanvas() {
+        canvas.width = Math.min(window.innerWidth - (50+8)*2, maxCanvasWidth);
+        canvas.height = canvas.width;
+        drawSpinner(currentRotation);
+    }
+
+    async function populateColors() {
+        try {
+            const response = await fetch(`/team/${teamId}/getStatus`);
+            const teamStatus = await response.json();
+            if (teamStatus.challengesPending) {
+                activeColors = teamStatus.challengesPending.map(challenge => colors[challenge]);
+                drawSpinner(currentRotation);
+            }
+            if (!teamStatus.ready && teamStatus.challengesCompleted && teamStatus.challengesCompleted.length > 0) {
+                updateBox(teamStatus);
+            }
+        } catch (err) {
+            console.error('Error fetching team status:', err);
+        }
+    }
+
+    function drawSpinner(rotation = 0) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        const radius = canvas.width * 0.45;
+        const sliceAngle = (2 * Math.PI) / activeColors.length;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rotation);
+        ctx.translate(-cx, -cy);
+
+        activeColors.forEach((color, i) => {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.fillStyle = color;
+            ctx.arc(cx, cy, radius, i * sliceAngle, (i + 1) * sliceAngle);
+            ctx.closePath();
+            ctx.fill();
+
+            if (i === highlightIndex) {
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = 'black';
+                ctx.stroke();
+            }
+        });
+
+        ctx.restore();
+
+        ctx.fillStyle = 'black';
+        ctx.beginPath();
+        ctx.moveTo(cx + radius - 20, cy);
+        ctx.lineTo(cx + radius + 60, cy - 70);
+        ctx.lineTo(cx + radius + 60, cy + 70);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    function easeOut(t) {
+        return 1 - Math.pow(1 - t, 3);
+    }
+
+    function normalizeAngle(a) {
+        const twoPI = Math.PI * 2;
+        return ((a % twoPI) + twoPI) % twoPI;
+    }
+
+    function updateBox(teamStatus) {
+        const lastCompletedColor = colors[teamStatus.challengesCompleted[teamStatus.challengesCompleted.length - 1]];
+        document.getElementById('notReady').querySelector('p').textContent = `Go to the ${lastCompletedColor} target!`;
+        document.getElementById('notReady').style.backgroundColor = lastCompletedColor;
+
+        document.getElementById('ready').classList.add('hidden');
+        document.getElementById('notReady').classList.remove('hidden');
+
+        if (!(teamStatus.challengesPending && teamStatus.challengesPending.length > 0)) {
+            document.getElementById('readyButton').classList.add('hidden');
+            document.getElementById('spinner').classList.add('hidden');
+        }
+    }
+
+    async function getWinner() {
+        try {
+            const response = await fetch(`/team/${teamId}/getNext`);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const data = await response.json();
+            if (data.winner !== undefined) {
+                return data.winner;
+            } else {
+                console.error('Error: Winner index not found in response.');
+                return null;
+            }
+        } catch (err) {
+            console.error('Error fetching next wheel segment:', err);
+            return null;
+        }
+    }
+
+    function removePendingRemoval() {
+        if (pendingRemovalIndex !== null) {
+            activeColors.splice(pendingRemovalIndex, 1);
+            pendingRemovalIndex = null;
+            highlightIndex = null;
+            drawSpinner(currentRotation);
+        }
+    }
+
+    async function spin() {
+        removePendingRemoval();
+
+        if (activeColors.length === 0) return;
+
+        const winner = await getWinner();
+        const winnerColor = colors[winner];
+        const winnerIndex = activeColors.indexOf(winnerColor);
+
+        const sliceAngle = (2 * Math.PI) / activeColors.length;
+        const thetaCenter = winnerIndex * sliceAngle + sliceAngle / 2 + (Math.random() - 0.5) * sliceAngle * 0.98;
+
+        const startRotation = normalizeAngle(currentRotation);
+        const spins = 5;
+        const neededAlignment = normalizeAngle(-startRotation - thetaCenter);
+        const deltaRotation = spins * 2 * Math.PI + neededAlignment;
+        const finalRotation = startRotation + deltaRotation;
+
+        let startTime = null;
+
+        async function animate(ts) {
+            if (!startTime) startTime = ts;
+            const t = Math.min(1, (ts - startTime) / 3000);
+            const eased = easeOut(t);
+
+            currentRotation = startRotation + eased * (finalRotation - startRotation);
+            drawSpinner(currentRotation);
+
+            if (t < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                pendingRemovalIndex = winnerIndex;
+                highlightIndex = winnerIndex;
+
+                drawSpinner(currentRotation);
+
+                try {
+                    const response = await fetch(`/team/${teamId}/getStatus`);
+                    const teamStatus = await response.json();
+                    if (!teamStatus.ready && teamStatus.challengesCompleted && teamStatus.challengesCompleted.length > 0) {
+                        updateBox(teamStatus);
+                    }
+                } catch (err) {
+                    console.error('Error fetching team status:', err);
+                }
+            }
+        }
+
+        requestAnimationFrame(animate);
+    }
+</script>
+
+</body>
+</html>

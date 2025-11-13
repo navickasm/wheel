@@ -1,0 +1,21 @@
+[
+  {
+    "teamId": "team_001",
+    "members": [
+      "Alice",
+      "Bob",
+      "Charlie"
+    ],
+    "challengesCompleted": [
+      0,
+      1,
+      2,
+      4,
+      5,
+      3
+    ],
+    "challengesPending": [],
+    "upNext": [],
+    "ready": false
+  }
+]

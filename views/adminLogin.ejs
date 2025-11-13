@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Admin Login | Amazing Race</title>
+    <link rel='stylesheet' href='/stylesheets/style.css' />
+</head>
+<body>
+<h1>The Amazing Race</h1>
+<h2>Admin Login</h2>
+
+<div id="popup" class="popup hidden"></div>
+
+<p>Enter the admin password.</p>
+<form>
+    <input type="password" name="password" placeholder="Password" required />
+    <button type="submit">Submit</button>
+</form>
+
+<script>
+    document.querySelector('form').addEventListener('submit', async function(event) {
+        event.preventDefault();
+
+        const password = event.target.password.value;
+
+        try {
+            const response = await fetch('/admin/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ password }),
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                document.cookie = `adminToken=${data.token}; path=/; Secure;`;
+                window.location.href = '/admin';
+            } else if (response.status === 401) {
+                document.getElementById('popup').textContent = 'Invalid password.';
+                document.getElementById('popup').classList.remove('hidden');
+            } else {
+                document.getElementById('popup').textContent = 'An error occurred.';
+                document.getElementById('popup').classList.remove('hidden');
+            }
+        } catch (error) {
+            document.getElementById('popup').textContent = 'Failed to connect to the server.';
+            document.getElementById('popup').classList.remove('hidden');
+        }
+
+    });
+</script>
+
+</body>
+</html>

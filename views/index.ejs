@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Home | Amazing Race</title>
+    <link rel='stylesheet' href='/stylesheets/style.css' />
+</head>
+<body>
+<h1>The Amazing Race</h1>
+
+<div id="popup" class="popup hidden"></div>
+
+<p>Enter your team ID, shown below the QR code (or just scan the QR link)</p>
+<form>
+    <input type="text" name="teamId" placeholder="Team ID" required />
+    <button type="submit">Submit</button>
+</form>
+
+<script>
+    document.querySelector('form').addEventListener('submit', async function(event) {
+        event.preventDefault();
+
+        const teamId = event.target.teamId.value;
+        try {
+            const response = await fetch(`/team/${teamId}`);
+            if (response.status === 404) {
+                document.getElementById('popup').textContent = 'Team not found.';
+                document.getElementById('popup').classList.remove('hidden');
+            } else if (response.ok) {
+                window.location.href = `/team/${teamId}`;
+            } else {
+                document.getElementById('popup').textContent = 'An error occurred.';
+                document.getElementById('popup').classList.remove('hidden');
+            }
+        } catch (error) {
+            document.getElementById('popup').textContent = 'Failed to connect to the server.';
+            document.getElementById('popup').classList.remove('hidden');
+        }
+
+    });
+</script>
+
+</body>
+</html>

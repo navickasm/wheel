@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Admin | Amazing Race</title>
+    <link rel='stylesheet' href='/stylesheets/style.css' />
+</head>
+<body>
+<h1>The Amazing Race</h1>
+
+<div id="popup" class="popup hidden"></div>
+
+<h2>Manage Teams</h2>
+
+
+<h2>Additional Config</h2>
+
+<form style="padding-top: 10px; padding-bottom: 10px;">
+    <div>
+        <input id="numberOfWheelSegments" type="number" name="numberOfWheelSegments" />
+        <label for="numberOfWheelSegments">Number of wheel segments</label>
+    </div>
+
+    <div>
+        <button type="submit">Submit</button>
+    </div>
+</form>
+
+<script src="/js/adminConfig.js"></script>
+
+<script>
+    fetch('/admin/teams', { method: 'GET', headers: { 'Content-Type': 'application/json' }, credentials: 'include' })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            const table = document.createElement('table');
+            table.innerHTML = `
+            <thead>
+                <tr>
+                    <th>Team ID</th>
+                    <th>Members</th>
+                    <th>Challenges Completed</th>
+                    <th>Challenges Pending</th>
+                    <th>Ready</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${data.map(team => `
+                    <tr data-team-id="${team.teamId}">
+                        <td>${team.teamId}</td>
+                        <td contenteditable="true">${team.members.join(', ')}</td>
+                        <td contenteditable="true">${team.challengesCompleted.join(', ')}</td>
+                        <td contenteditable="true">${team.challengesPending.join(', ')}</td>
+                        <td>
+                            <input type="checkbox" ${team.ready ? 'checked' : ''} />
+                        </td>
+                    </tr>
+                `).join('')}
+            </tbody>
+        `;
+            document.body.appendChild(table);
+
+            const submitButton = document.createElement('button');
+            submitButton.textContent = 'Submit Changes';
+            submitButton.addEventListener('click', () => {
+                const rows = table.querySelectorAll('tbody tr');
+                const updatedTeams = Array.from(rows).map(row => {
+                    const teamId = row.getAttribute('data-team-id');
+                    const members = row.cells[1].textContent.split(',').map(member => member.trim());
+                    const challengesCompleted = row.cells[2].textContent.split(',').map(Number);
+                    const challengesPending = row.cells[3].textContent.split(',').map(Number);
+                    const ready = row.cells[4].querySelector('input').checked;
+
+                    return { teamId, members, challengesCompleted, challengesPending, ready };
+                });
+
+                fetch('/admin/teams', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(updatedTeams)
+                })
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        return response.json();
+                    })
+                    .then(result => {
+                        console.log('Changes submitted successfully:', result);
+                    })
+                    .catch(error => {
+                        console.error('Error submitting changes:', error);
+                    });
+            });
+            document.body.appendChild(submitButton);
+        })
+        .catch(error => {
+            console.error('Error fetching teams:', error);
+        });
+</script>
+
+</body>
+</html>
