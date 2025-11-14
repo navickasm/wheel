@@ -8,9 +8,7 @@ const {getAllConfigs, setConfig} = require("../db/config");
 const {getAllTeams} = require("../db/database");
 
 router.get('/', function(req, res, next) {
-    const token = req.query.token;
-
-    console.log("Token validation: " + validateToken(token));
+    const token = req.cookies.adminToken;
 
     if (!token || !validateToken(token)) {
         return res.redirect('/admin/login');
@@ -30,7 +28,7 @@ router.post('/login', function(req, res) {
 
     if (password === process.env.ADMIN_PASSWORD) {
         const token = generateToken();
-        res.json({ token });
+        res.json({ token }).send();
     } else {
         res.status(401).json({ message: 'Invalid password' });
     }

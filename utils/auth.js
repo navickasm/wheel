@@ -13,7 +13,7 @@ export function validateToken(token) {
 }
 
 export function isValidToken(req, res, next) {
-    const token = req.query.token;
+    const token = req.cookies.adminToken;
 
     if (validTokens.has(token)) {
         return next();
